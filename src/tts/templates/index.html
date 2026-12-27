@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kokoro TTS Studio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%235b5bd6'/><path d='M9 13v6M13 9v14M17 12v8M21 7v18M25 13v6' stroke='white' stroke-width='2.4' stroke-linecap='round'/></svg>">
+<style>
+  :root {
+    --bg: #f6f6f9; --surface: #ffffff; --surface-2: #f1f1f5; --text: #18181b; --muted: #6b6b76;
+    --faint: #a1a1aa; --border: #e4e4ea; --border-strong: #d0d0d8;
+    --accent: #5b5bd6; --accent-hover: #4a4ac4; --accent-soft: #ededfc; --accent-text: #ffffff;
+    --ok: #18794e; --ok-soft: #e6f6ee; --warn: #b45309; --warn-soft: #fdf3e3;
+    --err: #c62a2f; --err-soft: #fdecec;
+    --shadow: 0 1px 2px rgba(16,16,24,.04), 0 2px 8px rgba(16,16,24,.04);
+    --radius: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111114; --surface: #1a1a1f; --surface-2: #232329; --text: #ededf0; --muted: #a0a0ab;
+      --faint: #6b6b76; --border: #2b2b33; --border-strong: #3a3a44;
+      --accent: #7b7bf0; --accent-hover: #8e8ef5; --accent-soft: #25254a; --accent-text: #ffffff;
+      --ok: #4cc38a; --ok-soft: #15291f; --warn: #f0a44b; --warn-soft: #2e2213;
+      --err: #ff6369; --err-soft: #331a1b;
+      --shadow: 0 1px 2px rgba(0,0,0,.3);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: light dark; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14.5px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+         -webkit-font-smoothing: antialiased; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none;
+          stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- header ---------- */
+  header { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 85%, transparent);
+           backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+  .bar { max-width: 1240px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 12px; }
+  .logo { width: 32px; height: 32px; border-radius: 9px; background: var(--accent); display: grid; place-items: center; color: #fff; }
+  .logo svg { width: 20px; height: 20px; stroke-width: 2.4; }
+  .brand { font-weight: 650; font-size: 16px; letter-spacing: -.01em; }
+  .brand small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); margin-top: -2px; }
+  .pill { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted);
+          border: 1px solid var(--border); background: var(--surface); padding: 5px 11px; border-radius: 999px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+  .dot.ready { background: var(--ok); } .dot.loading { background: var(--warn); animation: pulse 1.2s infinite; }
+  .dot.error { background: var(--err); }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  /* ---------- layout ---------- */
+  main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 80px; display: grid;
+         grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+  aside { position: sticky; top: 80px; display: flex; flex-direction: column; gap: 16px; }
+  .full { grid-column: 1 / -1; }
+  @media (max-width: 960px) {
+    main { grid-template-columns: minmax(0, 1fr); }
+    aside { position: static; }
+  }
+  @media (max-width: 520px) {
+    .bar, main { padding-left: 16px; padding-right: 16px; }
+    .brand small { display: none; }
+  }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .card-pad { padding: 18px; }
+  h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 14px; }
+
+  .section-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .section-head h1 { font-size: 20px; letter-spacing: -.015em; margin: 0; }
+  .section-head .stats { color: var(--muted); font-size: 13px; }
+  .section-head .tools { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* ---------- buttons ---------- */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--border-strong);
+         background: var(--surface); border-radius: 8px; padding: 7px 12px; cursor: pointer; font-size: 13.5px; font-weight: 500;
+         transition: background .12s, border-color .12s, color .12s; white-space: nowrap; text-decoration: none; color: var(--text); }
+  .btn:hover:not(:disabled) { background: var(--surface-2); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn.big { width: 100%; padding: 12px; font-size: 15px; font-weight: 600; border-radius: 10px; }
+  .btn.danger { color: var(--err); }
+  .btn.danger:hover:not(:disabled) { background: var(--err-soft); border-color: var(--err); }
+  .icon-btn { border: 0; background: transparent; padding: 6px; border-radius: 7px; cursor: pointer; color: var(--muted);
+              display: inline-grid; place-items: center; }
+  .icon-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+  .icon-btn.danger:hover:not(:disabled) { color: var(--err); background: var(--err-soft); }
+  .icon-btn:disabled { opacity: .35; cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- blocks ---------- */
+  #blocks { display: flex; flex-direction: column; gap: 14px; }
+  .block { overflow: hidden; transition: border-color .15s, box-shadow .15s; }
+  .block.dragover { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .block.running { border-color: var(--accent); }
+  .block-head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--border); }
+  .num { width: 24px; height: 24px; border-radius: 7px; background: var(--surface-2); color: var(--muted);
+         display: grid; place-items: center; font-size: 12px; font-weight: 650; }
+  .block.running .num { background: var(--accent); color: #fff; }
+  .block.done .num { background: var(--ok-soft); color: var(--ok); }
+  .block-title { font-weight: 600; }
+  .chip { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+  .chip.running { background: var(--accent-soft); color: var(--accent); }
+  .chip.done { background: var(--ok-soft); color: var(--ok); }
+  .chip.error, .chip.cancelled { background: var(--err-soft); color: var(--err); }
+  .block-head .acts { margin-left: auto; display: flex; gap: 2px; }
+  .block textarea { display: block; width: 100%; min-height: 150px; border: 0; resize: vertical; padding: 14px 16px;
+                    background: transparent; outline: none; line-height: 1.65; }
+  .block textarea::placeholder { color: var(--faint); }
+  .block textarea[readonly] { color: var(--muted); }
+  .block-foot { display: flex; align-items: center; gap: 14px; padding: 8px 16px 12px; font-size: 12.5px; color: var(--muted); flex-wrap: wrap; }
+  .block-foot .hint { margin-left: auto; color: var(--faint); }
+  .mini { height: 3px; background: var(--surface-2); }
+  .mini > div { height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+  .block audio { display: block; width: calc(100% - 32px); margin: 0 16px 14px; height: 40px; }
+
+  .add-row { width: 100%; margin-top: 14px; border: 1.5px dashed var(--border-strong); background: transparent; border-radius: var(--radius);
+             padding: 14px; cursor: pointer; color: var(--muted); font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .add-row:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .add-row:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* ---------- settings ---------- */
+  .field { margin-bottom: 16px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label, .lbl { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+  .field label output, .lbl output { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .input { width: 100%; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; padding: 8px 10px; }
+  .input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .row { display: flex; gap: 8px; }
+  .row .input { flex: 1; min-width: 0; }
+  input[type=range] { width: 100%; accent-color: var(--accent); margin: 2px 0; }
+  .field label.check { display: flex; justify-content: flex-start; align-items: center; gap: 10px; cursor: pointer; font-size: 13.5px; margin: 0; }
+  .check input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+  .check small { display: block; color: var(--muted); font-size: 12px; }
+
+  /* ---------- progress ---------- */
+  .progress-top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+  .progress-top strong { font-size: 15px; }
+  .pct { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .track { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+  .track > div { height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .5s; }
+  .track.indeterminate > div { width: 30%; animation: slide 1.4s infinite ease-in-out; }
+  @keyframes slide { 0% { margin-left: -30%; } 100% { margin-left: 100%; } }
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+  .kv div { background: var(--surface-2); border-radius: 8px; padding: 8px 10px; }
+  .kv span { display: block; font-size: 11.5px; color: var(--muted); }
+  .kv b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .result audio { width: 100%; margin: 4px 0 12px; }
+  .result .row .btn { flex: 1; }
+  .result-title { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-weight: 600; }
+  .result-title svg { color: var(--ok); }
+  .result p { margin: 0 0 8px; color: var(--muted); font-size: 12.5px; word-break: break-all; }
+
+  /* ---------- history ---------- */
+  .history { padding: 6px; }
+  .h-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px) 190px; gap: 16px; align-items: center;
+            padding: 12px; border-radius: 9px; }
+  .h-item + .h-item { border-top: 1px solid var(--border); border-radius: 0; }
+  .h-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .h-meta { font-size: 12.5px; color: var(--muted); }
+  .h-prev { font-size: 12.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .h-item audio { width: 100%; height: 36px; }
+  .h-acts { display: flex; gap: 2px; justify-content: flex-end; }
+  .h-acts .fmt { font-size: 11.5px; font-weight: 650; letter-spacing: .03em; padding: 6px 8px; }
+  .empty { padding: 28px; text-align: center; color: var(--muted); }
+  @media (max-width: 720px) {
+    .h-item { grid-template-columns: minmax(0, 1fr) 190px; }
+    .h-item audio { grid-column: 1 / -1; grid-row: 2; }
+  }
+
+  /* ---------- toast ---------- */
+  #toasts { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 8px; width: min(420px, calc(100% - 32px)); }
+  .toast { background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 10px; font-size: 13.5px;
+           box-shadow: 0 6px 24px rgba(0,0,0,.18); animation: rise .2s ease-out; }
+  .toast.error { background: var(--err); color: #fff; }
+  @keyframes rise { from { transform: translateY(8px); opacity: 0; } }
+  [hidden] { display: none !important; }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg></div>
+    <div class="brand">Kokoro TTS Studio<small>Text to natural speech, locally</small></div>
+    <div class="pill" id="engine"><span class="dot loading"></span><span>Loading model…</span></div>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="section-head">
+      <h1>Text blocks</h1>
+      <span class="stats" id="totals"></span>
+      <div class="tools">
+        <select class="input" id="splitMode" title="How imported or re-split text is cut into blocks" style="width:auto">
+          <option value="150">~150 words per block</option>
+          <option value="300" selected>~300 words per block</option>
+          <option value="600">~600 words per block</option>
+          <option value="">One block per paragraph</option>
+          <option value="one">Everything in one block</option>
+        </select>
+        <button class="btn" id="importBtn" title="Load a .txt file and split it into blocks">
+          <svg class="i" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 21h14"/></svg>Import .txt
+        </button>
+        <button class="btn" id="splitBtn" title="Re-cut all current text into blocks">Split all</button>
+        <button class="btn" id="clearBtn"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>Clear all</button>
+        <input type="file" id="importFile" accept=".txt,text/plain">
+      </div>
+    </div>
+    <div id="blocks"></div>
+    <button class="add-row" id="addBtn"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add text block</button>
+  </section>
+
+  <aside>
+    <div class="card card-pad">
+      <h2>Settings</h2>
+      <div class="field">
+        <label for="name">Output name</label>
+        <input class="input" id="name" placeholder="audio_YYYYMMDD_HHMMSS" maxlength="80">
+      </div>
+      <div class="field">
+        <label for="voice">Voice</label>
+        <div class="row">
+          <select class="input" id="voice">
+            {% for group in voices|groupby('accent') %}{% for sub in group.list|groupby('gender') %}
+            <optgroup label="{{ group.grouper }} · {{ sub.grouper }}">
+              {% for v in sub.list %}<option value="{{ v.id }}" {% if v.id == default_voice %}selected{% endif %}>{{ v.name }}</option>{% endfor %}
+            </optgroup>{% endfor %}{% endfor %}
+          </select>
+          <button class="btn" id="previewBtn" title="Hear this voice"><svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="speed">Speed <output id="speedOut">1.0×</output></label>
+        <input type="range" id="speed" min="0.5" max="2" step="0.05" value="1">
+      </div>
+      <div class="field">
+        <label for="pause">Pause between blocks <output id="pauseOut">0.5 s</output></label>
+        <input type="range" id="pause" min="0" max="5" step="0.1" value="0.5">
+      </div>
+      <div class="field">
+        <label class="check"><input type="checkbox" id="mp3" checked>
+          <span>Also save as MP3<small>Much smaller file, about 1 MB per minute</small></span></label>
+      </div>
+      <div class="field">
+        <label class="check"><input type="checkbox" id="polish" checked>
+          <span>Polish the voice (recap style)<small>Speed 1.10×, short pauses, denoise, EQ, −14 LUFS (needs ffmpeg)</small></span></label>
+      </div>
+      <div class="field">
+        <label class="check"><input type="checkbox" id="srt" checked>
+          <span>Make subtitles (SRT)<small>Timed from the audio with Whisper, words from your text</small></span></label>
+      </div>
+    </div>
+
+    <button class="btn primary big" id="genBtn">
+      <svg class="i" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4"/></svg>Generate audio
+    </button>
+
+    <div class="card card-pad" id="progressCard" hidden>
+      <div class="progress-top"><strong id="pStatus">Starting…</strong><span class="pct" id="pPct">0%</span></div>
+      <div class="track" id="pTrack"><div id="pBar"></div></div>
+      <div class="kv">
+        <div><span>Chunks</span><b id="pChunks">0 / 0</b></div>
+        <div><span>Audio so far</span><b id="pAudio">0:00</b></div>
+        <div><span>Elapsed</span><b id="pElapsed">0:00</b></div>
+        <div><span>Remaining</span><b id="pEta">estimating…</b></div>
+      </div>
+      <button class="btn danger" id="cancelBtn" style="width:100%">
+        <svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>Stop and keep what's done
+      </button>
+    </div>
+
+    <div class="card card-pad result" id="resultCard" hidden></div>
+  </aside>
+
+  <section class="full">
+    <div class="section-head"><h1>History</h1><span class="stats" id="historyCount"></span></div>
+    <div class="card history" id="history"><div class="empty">No audio yet.</div></div>
+  </section>
+</main>
+
+<div id="toasts"></div>
+
+<template id="blockTpl">
+  <div class="card block">
+    <div class="block-head">
+      <span class="num"></span>
+      <span class="block-title"></span>
+      <span class="chip" hidden></span>
+      <div class="acts">
+        <button class="icon-btn up" title="Move up"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+        <button class="icon-btn down" title="Move down"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></button>
+        <button class="icon-btn load" title="Load a .txt file into this block"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M12 18v-6M9 15l3-3 3 3"/></svg></button>
+        <button class="icon-btn danger remove" title="Remove block"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <input type="file" accept=".txt,text/plain">
+    </div>
+    <div class="mini" hidden><div></div></div>
+    <textarea placeholder="Type or paste text here, or drop a .txt file…"></textarea>
+    <div class="block-foot"><span class="words"></span><span class="dur"></span><span class="hint"></span></div>
+    <audio controls preload="none" hidden></audio>
+  </div>
+</template>
+
+<script>
+const $ = s => document.querySelector(s);
+const blocksEl = $('#blocks');
+const els = { name: $('#name'), voice: $('#voice'), speed: $('#speed'), pause: $('#pause'), mp3: $('#mp3'), srt: $('#srt'), polish: $('#polish') };
+const WORDS_PER_MIN = 160;
+const STATUS_LABEL = { pending: 'Waiting', running: 'Generating', done: 'Done', error: 'Failed', cancelled: 'Stopped' };
+let busy = false;
+let jobId = null;
+let jobBlocks = [];
+
+// ---------- helpers ----------
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+function toast(msg, error = false) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (error ? ' error' : '');
+  t.textContent = msg;
+  $('#toasts').appendChild(t);
+  setTimeout(() => t.remove(), error ? 6000 : 3500);
+}
+function clock(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+}
+function approx(sec) {
+  if (sec < 60) return `${Math.max(1, Math.round(sec))} sec`;
+  if (sec < 3600) return `${Math.round(sec / 60)} min`;
+  return `${Math.floor(sec / 3600)} h ${Math.round(sec % 3600 / 60)} min`;
+}
+const countWords = t => (t.trim().match(/\S+/g) || []).length;
+const speechSeconds = words => words / (WORDS_PER_MIN * Number(els.speed.value)) * 60;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function api(url, opts) {
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+// ---------- blocks ----------
+const allBlocks = () => [...blocksEl.children];
+
+function refresh() {
+  const blocks = allBlocks();
+  let words = 0;
+  blocks.forEach((b, i) => {
+    b.querySelector('.num').textContent = i + 1;
+    b.querySelector('.block-title').textContent = `Block ${i + 1}`;
+    const text = b.querySelector('textarea').value;
+    const w = countWords(text);
+    words += w;
+    b.querySelector('.words').textContent = `${w.toLocaleString()} words · ${text.length.toLocaleString()} chars`;
+    b.querySelector('.dur').textContent = w ? `≈ ${approx(speechSeconds(w))} of audio` : '';
+    b.querySelector('.up').disabled = busy || i === 0;
+    b.querySelector('.down').disabled = busy || i === blocks.length - 1;
+    b.querySelector('.remove').disabled = busy || blocks.length === 1;
+    b.querySelector('.load').disabled = busy;
+    b.querySelector('textarea').readOnly = busy;
+  });
+  $('#totals').textContent = `${blocks.length} block${blocks.length > 1 ? 's' : ''} · ${words.toLocaleString()} words`
+    + (words ? ` · ≈ ${approx(speechSeconds(words))} of audio` : '');
+  saveDraft();
+}
+
+function setBlockState(block, status, done = 0, total = 0, file = null) {
+  block.classList.remove('running', 'done');
+  if (status === 'running' || status === 'done') block.classList.add(status);
+  const chip = block.querySelector('.chip');
+  chip.hidden = !status;
+  chip.className = `chip ${status || ''}`;
+  chip.textContent = status === 'running' && total ? `${STATUS_LABEL.running} ${done}/${total}` : STATUS_LABEL[status] || '';
+  const mini = block.querySelector('.mini');
+  mini.hidden = status !== 'running';
+  mini.firstElementChild.style.width = total ? `${done / total * 100}%` : '0';
+  const audio = block.querySelector('audio');
+  if (file && audio.dataset.file !== file) { audio.src = `/audio/${encodeURI(file)}`; audio.dataset.file = file; }
+  audio.hidden = !file;
+  if (!file && !status) { audio.removeAttribute('src'); delete audio.dataset.file; }
+}
+
+async function readTxt(file) {
+  if (file.size > 20 * 1024 * 1024) throw new Error('That file is larger than 20 MB.');
+  return (await file.text()).replace(/\r\n?/g, '\n');
+}
+
+function addBlock(text = '', focus = false) {
+  const block = document.getElementById('blockTpl').content.firstElementChild.cloneNode(true);
+  const ta = block.querySelector('textarea');
+  const fileIn = block.querySelector('input[type=file]');
+  ta.value = text;
+  ta.addEventListener('input', refresh);
+  block.querySelector('.remove').onclick = () => {
+    if (ta.value.trim() && !confirm('Remove this block and its text?')) return;
+    block.remove(); refresh();
+  };
+  block.querySelector('.up').onclick = () => { block.previousElementSibling?.before(block); refresh(); };
+  block.querySelector('.down').onclick = () => { block.nextElementSibling?.after(block); refresh(); };
+  block.querySelector('.load').onclick = () => fileIn.click();
+  fileIn.onchange = async () => {
+    try { if (fileIn.files[0]) { ta.value = await readTxt(fileIn.files[0]); refresh(); } }
+    catch (e) { toast(e.message, true); }
+    fileIn.value = '';
+  };
+  block.addEventListener('dragover', e => { if (!busy) { e.preventDefault(); block.classList.add('dragover'); } });
+  block.addEventListener('dragleave', () => block.classList.remove('dragover'));
+  block.addEventListener('drop', async e => {
+    block.classList.remove('dragover');
+    const f = e.dataTransfer.files[0];
+    if (!f || busy) return;
+    e.preventDefault();
+    try { ta.value = await readTxt(f); refresh(); } catch (err) { toast(err.message, true); }
+  });
+  blocksEl.appendChild(block);
+  refresh();
+  if (focus) ta.focus();
+  return block;
+}
+
+$('#addBtn').onclick = () => addBlock('', true);
+
+$('#clearBtn').onclick = () => {
+  if (!allBlocks().some(b => b.querySelector('textarea').value.trim())) return;
+  if (!confirm('Clear all blocks?')) return;
+  blocksEl.innerHTML = '';
+  addBlock();
+};
+
+const importFile = $('#importFile');
+$('#importBtn').onclick = () => importFile.click();
+importFile.onchange = async () => {
+  const f = importFile.files[0];
+  importFile.value = '';
+  if (!f) return;
+  try {
+    const blocks = await splitBlocks(await readTxt(f));
+    if (!blocks.length) return toast('That file has no text.', true);
+    allBlocks().filter(b => !b.querySelector('textarea').value.trim()).forEach(b => b.remove());
+    blocks.forEach(p => addBlock(p));
+    if (!els.name.value) els.name.value = f.name.replace(/\.[^.]+$/, '');
+    toast(`Imported ${blocks.length} block${blocks.length > 1 ? 's' : ''} from ${f.name}`);
+    refresh();
+  } catch (e) { toast(e.message, true); }
+};
+
+// Cut text into blocks the same way the desktop app does (see split_into_blocks in app.py).
+async function splitBlocks(text) {
+  const mode = $('#splitMode').value;
+  if (mode === 'one') return text.trim() ? [text.trim()] : [];
+  const data = await api('/api/split', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, words_per_block: mode ? Number(mode) : null }),
+  });
+  return data.blocks;
+}
+
+$('#splitBtn').onclick = async () => {
+  const text = allBlocks().map(b => b.querySelector('textarea').value.trim()).filter(Boolean).join('\n\n');
+  if (!text) return toast('There is no text to split yet.', true);
+  try {
+    const blocks = await splitBlocks(text);
+    blocksEl.innerHTML = '';
+    blocks.forEach(p => addBlock(p));
+    toast(`Split into ${blocks.length} block${blocks.length > 1 ? 's' : ''}`);
+  } catch (e) { toast(e.message, true); }
+};
+
+// ---------- settings & draft ----------
+const showSpeed = () => $('#speedOut').textContent = `${Number(els.speed.value).toFixed(2).replace(/0$/, '')}×`;
+const showPause = () => $('#pauseOut').textContent = `${Number(els.pause.value).toFixed(1)} s`;
+els.speed.oninput = () => { showSpeed(); refresh(); };
+els.pause.oninput = () => { showPause(); saveDraft(); };
+[els.name, els.voice, els.mp3, els.srt, els.polish].forEach(el => el.addEventListener('change', saveDraft));
+
+let draftTimer;
+function saveDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => store.set('tts-draft', {
+    blocks: allBlocks().map(b => b.querySelector('textarea').value),
+    name: els.name.value, voice: els.voice.value, speed: els.speed.value, pause: els.pause.value, mp3: els.mp3.checked,
+    srt: els.srt.checked, polish: els.polish.checked,
+  }), 400);
+}
+function loadDraft() {
+  const d = store.get('tts-draft');
+  if (d) {
+    els.name.value = d.name || '';
+    if ([...els.voice.options].some(o => o.value === d.voice)) els.voice.value = d.voice;
+    els.speed.value = d.speed || 1;
+    els.pause.value = d.pause ?? 0.5;
+    els.mp3.checked = d.mp3 ?? true;
+    els.srt.checked = d.srt ?? true;
+    els.polish.checked = d.polish ?? true;
+  }
+  showSpeed(); showPause();
+  (d?.blocks?.length ? d.blocks : ['']).forEach(t => addBlock(t));
+}
+
+// ---------- voice preview ----------
+const previewAudio = new Audio();
+$('#previewBtn').onclick = async () => {
+  const btn = $('#previewBtn');
+  if (!previewAudio.paused) { previewAudio.pause(); return; }
+  btn.disabled = true;
+  try {
+    previewAudio.src = `/api/preview/${els.voice.value}`;
+    await previewAudio.play();
+  } catch { toast('Could not play the preview.', true); }
+  finally { btn.disabled = false; }
+};
+
+// ---------- engine status ----------
+async function checkEngine() {
+  try {
+    const info = await api('/api/info');
+    const pill = $('#engine');
+    const dot = info.error ? 'error' : info.ready ? 'ready' : 'loading';
+    const label = info.error ? 'Model failed to load' : info.ready ? `Ready · ${info.device}` : `${info.phase === 'warming' ? 'Warming up' : 'Loading model'} · ${info.device}`;
+    pill.innerHTML = `<span class="dot ${dot}"></span><span>${label}</span>`;
+    if (info.error) pill.title = info.error;
+    if (!info.ready && !info.error) setTimeout(checkEngine, 2000);
+    return info;
+  } catch { setTimeout(checkEngine, 3000); return null; }
+}
+
+// ---------- generation ----------
+function setBusy(v) {
+  busy = v;
+  $('#genBtn').disabled = v;
+  $('#addBtn').disabled = v;
+  $('#importBtn').disabled = v;
+  $('#splitBtn').disabled = v;
+  $('#clearBtn').disabled = v;
+  refresh();
+}
+
+$('#genBtn').onclick = async () => {
+  const used = allBlocks().filter(b => b.querySelector('textarea').value.trim());
+  if (!used.length) return toast('Type some text into a block first.', true);
+  allBlocks().forEach(b => setBlockState(b, null));
+  $('#resultCard').hidden = true;
+  try {
+    const job = await api('/api/generate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        blocks: used.map(b => b.querySelector('textarea').value),
+        voice: els.voice.value, speed: Number(els.speed.value), pause: Number(els.pause.value),
+        name: els.name.value, mp3: els.mp3.checked, subtitles: els.srt.checked, polish: els.polish.checked,
+      }),
+    });
+    track(job.id, used);
+  } catch (e) { toast(e.message, true); }
+};
+
+$('#cancelBtn').onclick = async () => {
+  if (!jobId) return;
+  $('#cancelBtn').disabled = true;
+  $('#pStatus').textContent = 'Stopping after this chunk…';
+  try { await api(`/api/jobs/${jobId}/cancel`, { method: 'POST' }); } catch (e) { toast(e.message, true); }
+};
+
+function track(id, blocks) {
+  jobId = id;
+  jobBlocks = blocks;
+  store.set('tts-job', id);
+  setBusy(true);
+  $('#cancelBtn').disabled = false;
+  $('#progressCard').hidden = false;
+  poll();
+}
+
+async function poll() {
+  let job;
+  try { job = await api(`/api/jobs/${jobId}`); }
+  catch { setTimeout(poll, 2000); return; }
+
+  job.blocks.forEach((b, i) => jobBlocks[i] && setBlockState(jobBlocks[i], b.status, b.done_chunks, b.total_chunks, b.file));
+  const subs = job.status === 'subtitles';
+  const stageProgress = { subtitles: job.sub_progress, polishing: job.polish_progress }[job.status];
+  const pct = Math.floor((stageProgress ?? job.progress ?? 0) * 100);
+  $('#pTrack').classList.toggle('indeterminate', job.status === 'queued' || (job.status === 'running' && job.done_chunks === 0)
+    || job.status === 'encoding' || (subs && job.sub_phase === 'loading'));
+  $('#pBar').style.width = `${pct}%`;
+  $('#pPct').textContent = `${pct}%`;
+  $('#pChunks').textContent = `${job.done_chunks} / ${job.total_chunks}`;
+  $('#pAudio').textContent = clock(job.audio_seconds);
+  $('#pElapsed').textContent = clock(job.elapsed);
+  $('#pEta').textContent = job.eta != null ? `≈ ${approx(job.eta)}` : 'estimating…';
+  const runningIdx = job.blocks.findIndex(b => b.status === 'running');
+  if (!$('#cancelBtn').disabled || job.status !== 'running') {
+    $('#pStatus').textContent = {
+      queued: job.queue_position > 1 ? `Queued (#${job.queue_position})` : 'Starting…',
+      running: job.done_chunks === 0 ? 'Warming up…' : `Block ${runningIdx + 1} of ${job.blocks.length}`,
+      encoding: 'Saving MP3…',
+      polishing: 'Polishing the voice…',
+      subtitles: job.sub_phase === 'loading' ? 'Loading Whisper for subtitles…' : 'Making subtitles from the audio…',
+    }[job.status] || '';
+  }
+
+  if (['queued', 'running', 'polishing', 'encoding', 'subtitles'].includes(job.status)) { setTimeout(poll, 1000); return; }
+  finish(job);
+}
+
+function finish(job) {
+  store.set('tts-job', null);
+  jobId = null;
+  setBusy(false);
+  $('#progressCard').hidden = true;
+  const card = $('#resultCard');
+  if (job.status === 'error') {
+    card.hidden = true;
+    toast(`Generation failed: ${job.error}`, true);
+  } else if (job.files.wav) {
+    const stopped = job.status === 'cancelled';
+    card.hidden = false;
+    card.innerHTML = `
+      <div class="result-title"><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+        ${stopped ? 'Stopped early, partial audio saved' : 'Audio ready'}</div>
+      <p>${esc(job.name)} · ${clock(job.audio_seconds)} · generated in ${approx(job.elapsed)}</p>
+      <audio controls src="/audio/${encodeURI(job.files.wav)}"></audio>
+      <div class="row">
+        <a class="btn primary" href="/audio/${encodeURI(job.files.wav)}?download=1">
+          <svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>WAV</a>
+        ${job.files.mp3 ? `<a class="btn" href="/audio/${encodeURI(job.files.mp3)}?download=1">
+          <svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>MP3</a>` : ''}
+        ${job.files.srt ? `<a class="btn" href="/audio/${encodeURI(job.files.srt)}?download=1">
+          <svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>SRT</a>` : ''}
+      </div>`;
+    if (job.polish_error) toast(job.polish_error, true);
+    if (job.sub_error) toast(job.sub_error, true);
+    toast(stopped ? 'Stopped. The finished part was saved.'
+      : job.files.srt ? 'Audio and subtitles are ready.' : 'All blocks generated and combined.');
+  } else {
+    card.hidden = true;
+    toast('Stopped before any audio was made.');
+  }
+  loadHistory();
+}
+
+// ---------- history ----------
+async function loadHistory() {
+  let items;
+  try { items = await api('/api/history'); } catch { return; }
+  $('#historyCount').textContent = items.length ? `${items.length} saved` : '';
+  const box = $('#history');
+  if (!items.length) { box.innerHTML = '<div class="empty">No audio yet. Generated files will appear here.</div>'; return; }
+  box.innerHTML = items.map(it => {
+    const date = new Date(it.created).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    const bits = [date, clock(it.duration || 0), it.voice, it.words && `${it.words.toLocaleString()} words`,
+                  it.status === 'cancelled' && 'partial'].filter(Boolean);
+    const dl = (f, label) => f ? `<a class="icon-btn fmt" title="Download ${label}" href="/audio/${encodeURI(f)}?download=1">${label}</a>` : '';
+    return `<div class="h-item">
+      <div><div class="h-name" title="${esc(it.name)}">${esc(it.name)}</div>
+        <div class="h-meta">${esc(bits.join(' · '))}</div>
+        ${it.preview ? `<div class="h-prev">${esc(it.preview)}</div>` : ''}</div>
+      ${it.files?.wav ? `<audio controls preload="none" src="/audio/${encodeURI(it.files.wav)}"></audio>` : '<span></span>'}
+      <div class="h-acts">${dl(it.files?.wav, 'WAV')}${dl(it.files?.mp3, 'MP3')}${dl(it.files?.srt, 'SRT')}
+        ${it.files?.wav && !it.files?.srt ? `<button class="icon-btn fmt" title="Make subtitles" data-srt="${esc(it.id)}">+SRT</button>` : ''}
+        <button class="icon-btn danger" title="Delete" data-del="${esc(it.id)}" data-name="${esc(it.name)}">
+          <svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button></div>
+    </div>`;
+  }).join('');
+}
+
+$('#history').addEventListener('click', async e => {
+  const make = e.target.closest('[data-srt]');
+  if (make) {
+    if (busy) return toast('Wait for the current job to finish.', true);
+    try { const job = await api(`/api/history/${make.dataset.srt}/subtitles`, { method: 'POST' }); track(job.id, []); }
+    catch (err) { toast(err.message, true); }
+    return;
+  }
+  const btn = e.target.closest('[data-del]');
+  if (!btn || !confirm(`Delete "${btn.dataset.name}" and its audio files?`)) return;
+  try { await api(`/api/history/${btn.dataset.del}`, { method: 'DELETE' }); loadHistory(); }
+  catch (err) { toast(err.message, true); }
+});
+
+// ---------- start ----------
+loadDraft();
+loadHistory();
+checkEngine().then(info => {
+  // Pick up a job that was still running when the page was reloaded.
+  const saved = store.get('tts-job');
+  const active = info?.active || [];
+  const id = active.includes(saved) ? saved : active[0];
+  if (id) track(id, allBlocks().filter(b => b.querySelector('textarea').value.trim()));
+});
+</script>
+</body>
+</html>
